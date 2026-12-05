@@ -223,7 +223,7 @@ function render() {
 
     if (result.constant) {
         $('headline').textContent = result.kind === 'number' ? niceNumber(result.value) : fmt(result.value);
-        $('headline-label').textContent = result.label ?? '';
+        $('headline-label').textContent = '';
         $('spark').hidden = true;
         $('ranges').replaceChildren();
         $('details').hidden = true;
@@ -234,7 +234,7 @@ function render() {
     $('details').hidden = false;
     $('spark').hidden = false;
     $('headline').textContent = fmt(result.median);
-    $('headline-label').textContent = result.label ? `${result.label} · median` : 'median';
+    $('headline-label').textContent = 'median';
 
     const p = result.percentiles;
     $('ranges').replaceChildren(

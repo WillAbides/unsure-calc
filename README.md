@@ -55,7 +55,7 @@ the reader and doesn't change the result:
 
 A label belongs to the number, time, range or bracketed group next to it. To label
 more than one item, put the items in brackets: `(1h~2h + 30m) "setup"`. A label on
-the whole calculation becomes the result's title and the history entry's name.
+the whole calculation names the history entry.
 Labels on `|` branches name the paths, so `20m~~30m "clear" | 45m~~70m "jammed"`
 shows which median belongs to which.
 
