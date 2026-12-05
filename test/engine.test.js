@@ -9,7 +9,7 @@ import { parse, repr, ParseError } from '../public/engine/parse.js';
 import { evaluate } from '../public/engine/evaluate.js';
 import { constantValue } from '../public/engine/sample.js';
 import { summarize, pathMedians, searchLeft } from '../public/engine/stats.js';
-import { buildHistogram, histogramText, medianLabelsText } from '../public/engine/histogram.js';
+import { buildHistogram, histogramText, histogramRowAriaLabel, medianLabelsText } from '../public/engine/histogram.js';
 import { formatClock, formatDuration, formatterFor, pyFixed } from '../public/engine/format.js';
 import { cliText } from '../public/engine/report.js';
 
@@ -260,6 +260,16 @@ test('branch labels name each path', () => {
 test('expanded histogram labels omit their median times', () => {
     assert.equal(medianLabelsText({ medianLabels: ['first', null, 'second'] }), 'first, second');
     assert.equal(medianLabelsText({ medianLabels: [null, ''] }), '');
+});
+
+test('histogram accessible names include labeled medians', () => {
+    const row = { kind: 'band', label: '8:00 AM', medians: [30], medianLabels: ['clear'] };
+    assert.equal(histogramRowAriaLabel(row, (v) => `${v}m`, '25%'), '8:00 AM: 25%, median 30m clear');
+    assert.equal(
+        histogramRowAriaLabel({ ...row, medianLabels: [null] }, (v) => `${v}m`, '25%'),
+        '8:00 AM: 25%, median 30m',
+    );
+    assert.equal(histogramRowAriaLabel({ ...row, medians: [] }, () => '', '25%'), '8:00 AM: 25%');
 });
 
 test('copy text shows branch labels only when the input has them', () => {

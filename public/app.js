@@ -3,7 +3,7 @@
 // settings.
 
 import { LAYOUT, GLYPHS, applyKey } from './keypad.js';
-import { buildHistogram, histogramRows, medianLabelsText, medianMarks } from './engine/histogram.js';
+import { buildHistogram, histogramRows, histogramRowAriaLabel, medianLabelsText, medianMarks } from './engine/histogram.js';
 import { formatterFor } from './engine/format.js';
 import { searchLeft } from './engine/stats.js';
 import { cliText } from './engine/report.js';
@@ -306,7 +306,12 @@ function renderHistogram(rows, labelWidth) {
             const label = r.kind === 'gap' ? '⋯' : r.label;
             return el(
                 'button',
-                { type: 'button', class: cls.join(' ').trim(), 'data-i': i, 'aria-label': `${label}: ${pct(r.count / h.n)}` },
+                {
+                    type: 'button',
+                    class: cls.join(' ').trim(),
+                    'data-i': i,
+                    'aria-label': histogramRowAriaLabel(r, fmt, pct(r.count / h.n)),
+                },
                 el('span', { class: 'lbl' }, label),
                 el('span', { class: 'track' }, fill, mark),
             );

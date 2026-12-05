@@ -240,6 +240,12 @@ export function medianMarks(row, fmt) {
     return row.medians.map((m, i) => [fmt(m), row.medianLabels[i]].filter(Boolean).join(' ')).join(', ');
 }
 
+export function histogramRowAriaLabel(row, fmt, share) {
+    const label = row.kind === 'gap' ? '⋯' : row.label;
+    const median = row.medians.length ? `, median ${medianMarks(row, fmt)}` : '';
+    return `${label}: ${share}${median}`;
+}
+
 export function medianLabelsText(row) {
     return row.medianLabels?.filter(Boolean).join(', ') ?? '';
 }
