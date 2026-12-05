@@ -246,8 +246,6 @@ test('labels do not change the samples', () => {
     const a = evaluate('10~20 + 5~~10', { samples: 1000 });
     const b = evaluate('10~20 "first" + "second" 5~~10', { samples: 1000 });
     assert.deepEqual(a.sorted, b.sorted);
-    assert.equal(evaluate('(10~20) "all"').label, 'all');
-    assert.equal(evaluate('5 "five"').label, 'five');
 });
 
 test('branch labels name each path', () => {

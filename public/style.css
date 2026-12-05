@@ -742,23 +742,6 @@ kbd {
     text-align: left;
 }
 
-.history-list .h-text {
-    display: flex;
-    flex-direction: column;
-    gap: 2px;
-    min-width: 0;
-}
-
-.history-list .h-label {
-    font-size: 0.95rem;
-    overflow-wrap: anywhere;
-}
-
-.history-list .h-label + .h-expr {
-    color: var(--muted);
-    font-size: 0.8rem;
-}
-
 .history-list .h-expr {
     font-family: var(--mono);
     font-size: 0.95rem;

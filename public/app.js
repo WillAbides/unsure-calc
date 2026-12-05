@@ -586,8 +586,7 @@ function addHistory(expr, result) {
     const summary = result.constant
         ? `= ${result.kind === 'number' ? niceNumber(result.value) : fmt(result.value)}`
         : `≈ ${fmt(result.median)}`;
-    const item = { expr, summary, label: result.label };
-    historyItems = [item, ...historyItems.filter((h) => h.expr !== expr)].slice(0, HISTORY_MAX);
+    historyItems = [{ expr, summary }, ...historyItems.filter((h) => h.expr !== expr)].slice(0, HISTORY_MAX);
     store.set('unsure.history', historyItems);
 }
 
@@ -602,12 +601,7 @@ function renderHistory() {
                 el(
                     'button',
                     { type: 'button', 'data-expr': h.expr },
-                    el(
-                        'span',
-                        { class: 'h-text' },
-                        h.label ? el('span', { class: 'h-label' }, h.label) : '',
-                        el('span', { class: 'h-expr' }, h.expr),
-                    ),
+                    el('span', { class: 'h-expr' }, h.expr),
                     el('span', { class: 'h-result' }, h.summary),
                 ),
             ),

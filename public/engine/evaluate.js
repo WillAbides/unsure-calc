@@ -12,22 +12,20 @@ export class EvalError extends Error {
 }
 
 // Returns, for a constant expression:
-//   { kind, label, constant: true, value, ast }
+//   { kind, constant: true, value, ast }
 // and otherwise:
-//   { kind, label, constant: false, n, mean, median, std, min, max,
+//   { kind, constant: false, n, mean, median, std, min, max,
 //     percentiles, pathMedians, sorted, ast }
-// kind is 'time' | 'duration' | 'number' (see parse). label is the label on
-// the whole expression, or null. sorted holds every sample in ascending order;
-// pathMedians is null unless the expression has '|', and its entries carry a
-// path label when any branch has one.
+// kind is 'time' | 'duration' | 'number' (see parse). sorted holds every
+// sample in ascending order. pathMedians is null unless the expression has '|',
+// and its entries carry a path label when any branch has one.
 export function evaluate(expr, { samples = 100_000, seed = null } = {}) {
     const { ast, kind, canonical } = parse(expr);
-    const label = ast.label ?? null;
 
     if (!isStochastic(ast)) {
         const value = constantValue(ast);
         if (!Number.isFinite(value)) throw new EvalError(notFinite(value));
-        return { kind, label, constant: true, value, ast: repr(ast) };
+        return { kind, constant: true, value, ast: repr(ast) };
     }
 
     const drawn = sample(ast, samples, seed ?? hashSeed(`${canonical}#${samples}`));
@@ -39,7 +37,6 @@ export function evaluate(expr, { samples = 100_000, seed = null } = {}) {
 
     return {
         kind,
-        label,
         constant: false,
         ...summarize(sorted),
         pathMedians: drawn.pathIds ? pathMedians(drawn.samples, drawn.pathIds, drawn.pathLabels) : null,
