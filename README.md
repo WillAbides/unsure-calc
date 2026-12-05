@@ -6,9 +6,9 @@ number, and it plays the calculation out 100,000 times and shows how the answers
 spread: a median, 90%/50% ranges and a histogram.
 
 ```
-17:30 - 15m~30m - 5m~~10m      when do I have to leave?
-7:15~~7:45 + 5~~15|30~~45      either traffic is fine, or it isn't
-1h + 30m~45m + 10m~>25m        how long will this take?
+17:30 - 15m~30m - 5m~~10m
+7:15~~7:45 + 5~~15 "light traffic" | 30~~45 "heavy traffic"
+1h + 30m~45m + 10m~>25m
 ```
 
 It is a web front end for the time-aware fork of Filip Hráček's
