@@ -64,6 +64,8 @@ const BINARY_OPS = ['+', '-', '*', '/', '^'];
 
 // The text just left of the caret ends a value: a digit, a unit, a ')'.
 const endsOperand = (s) => /[\d.hm)]$/i.test(s);
+// A closing quote ends a labeled item. An odd count means the label is still open.
+const endsLabel = (s) => s.endsWith('"') && (s.match(/"/g).length % 2 === 0);
 
 function insert(state, str, before = state.text.slice(0, state.start)) {
     const text = before + str + state.text.slice(state.end);
@@ -85,12 +87,12 @@ export function applyKey(state, key, { h12 = false, now = new Date() } = {}) {
     }
 
     if (key === '|') {
-        if (!endsOperand(trimmed)) return null;
+        if (!endsOperand(trimmed) && !endsLabel(trimmed)) return null;
         return insert(state, '|', trimmed);
     }
 
     if (BINARY_OPS.includes(key)) {
-        if (endsOperand(trimmed)) return insert(state, ` ${key} `, trimmed);
+        if (endsOperand(trimmed) || endsLabel(trimmed)) return insert(state, ` ${key} `, trimmed);
         // A minus with no value before it is a sign: "-5~5", "10 * -2".
         if (key === '-') return /-$/.test(trimmed) ? null : insert(state, '-');
         // Another operator right after one replaces it.

@@ -296,6 +296,11 @@ svg {
     font-weight: 600;
 }
 
+.paths.labeled .path {
+    display: block;
+    margin-top: 2px;
+}
+
 /* histogram */
 
 .hist {
@@ -337,7 +342,7 @@ svg {
 .row .fill {
     flex: none;
     height: 100%;
-    max-width: calc(100% - 4.5rem);
+    max-width: calc(100% - var(--mark-room, 4.5rem));
     border-radius: 3px;
     background: var(--bar);
 }
@@ -356,6 +361,9 @@ svg {
 }
 
 .row .mark {
+    min-width: 0;
+    overflow: hidden;
+    text-overflow: ellipsis;
     font-size: 0.72rem;
     font-weight: 600;
     color: var(--accent-text);
@@ -376,6 +384,13 @@ svg {
 
 .row-detail strong {
     color: var(--text);
+}
+
+.row-detail .full-mark {
+    display: block;
+    margin-bottom: 4px;
+    font-weight: 600;
+    color: var(--accent-text);
 }
 
 .row-detail.open {
@@ -725,6 +740,23 @@ kbd {
     border-bottom: 1px solid var(--border);
     background: none;
     text-align: left;
+}
+
+.history-list .h-text {
+    display: flex;
+    flex-direction: column;
+    gap: 2px;
+    min-width: 0;
+}
+
+.history-list .h-label {
+    font-size: 0.95rem;
+    overflow-wrap: anywhere;
+}
+
+.history-list .h-label + .h-expr {
+    color: var(--muted);
+    font-size: 0.8rem;
 }
 
 .history-list .h-expr {

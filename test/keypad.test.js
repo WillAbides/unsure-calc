@@ -28,6 +28,13 @@ test('distribution keys need a value on their left', () => {
     assert.equal(press(['(', '|']), '(');
 });
 
+test('a closing label ends an item for operators but not distributions', () => {
+    assert.equal(press(['+', '|'], '2h~5h "ui"'), '2h~5h "ui" + ');
+    assert.equal(press(['|'], '1 "a"'), '1 "a"|');
+    assert.equal(press(['~'], '1 "a"'), '1 "a"');
+    assert.equal(press(['+'], '1 "unfinished'), '1 "unfinished');
+});
+
 test('operators replace operators, minus becomes a sign', () => {
     assert.equal(press(['5', '+', '*']), '5 * ');
     assert.equal(press(['-', '5', '~', '5']), '-5~5');
