@@ -257,6 +257,14 @@ test('branch labels name each path', () => {
     assert.equal(evaluate('1~2 | 10~11', { samples: 1000 }).pathMedians[0][2], undefined);
 });
 
+test('nested branch labels handle skipped mixtures', () => {
+    const r = evaluate('1 "a" | (10 "b" | 20)', { samples: 2000 });
+    assert.deepEqual(
+        r.pathMedians.map((p) => p[2]),
+        ['a', 'b', null],
+    );
+});
+
 test('expanded histogram labels omit their median times', () => {
     assert.equal(medianLabelsText({ medianLabels: ['first', null, 'second'] }), 'first, second');
     assert.equal(medianLabelsText({ medianLabels: [null, ''] }), '');
