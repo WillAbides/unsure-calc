@@ -12,6 +12,7 @@ function rule(selector) {
 
 test('branch labels wrap without widening the histogram layout', () => {
     assert.match(rule('\\.paths\\.labeled \\.path'), /overflow-wrap:\s*anywhere;/);
+    assert.match(rule('\\.row'), /min-width:\s*0;/);
     assert.match(rule('\\.row-detail \\.full-mark'), /overflow-wrap:\s*anywhere;/);
     assert.match(rule('\\.row-detail'), /min-width:\s*0;/);
 });
