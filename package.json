@@ -4,6 +4,7 @@
     "type": "module",
     "description": "Mobile web calculator for uncertain numbers, times and durations",
     "scripts": {
+        "check:spec": "go run golang.org/x/exp/ebnflint@v0.0.0-20240506185415-9bf2ced13842 -start Expression spec/unsure-calc.ebnf && node --test test/conformance.test.js",
         "test": "node --test",
         "serve": "python3 -m http.server -d public 8137"
     },

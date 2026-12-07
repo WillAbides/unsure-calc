@@ -1,0 +1,26 @@
+// Start at Expression and consume the whole input.
+// Between tokens, skip characters matched by space. Productions name internal whitespace.
+// At each token boundary, take the longest token.
+
+Expression = Product { ("+" | "-") Product } .
+Product    = Choice { ("*" | "/" | "^") Choice } .
+Choice     = Atom { "|" Atom } .
+Atom       = "(" Expression ")" | Literal [ rangeOp Literal ] .
+Literal    = clock | duration | [ "+" | "-" ] number .
+
+rangeOp  = "~" | "~~" | "<~" | "~>" .
+number   = magnitude | digits "." .
+clock    = hour ( ":" digit digit [ { space } meridiem ] | { space } meridiem ) .
+duration = magnitude ( minute | hourUnit [ { space } magnitude minute | amount ] ) .
+
+hour     = digit [ digit ] .
+meridiem = ( "a" | "A" | "p" | "P" ) ( "m" | "M" ) .
+hourUnit = "h" | "H" .
+minute   = "m" | "M" .
+
+magnitude = amount | "." digits .
+amount    = digits [ "." digits ] .
+digits    = digit { digit } .
+digit     = "0" … "9" .
+
+space = " " | "\t" | "\n" | "\r" .

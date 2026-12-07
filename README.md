@@ -17,13 +17,21 @@ of the Python in `reference/`, and everything runs in the browser.
 
 ## The language
 
-| | | |
-|---|---|---|
-| `10~20` | uniform | anywhere in the range, all equally likely |
-| `10~~20` | normal | bell curve, 95% between the bounds |
-| `10<~20` | skewed low | usually near 10 (Beta(2,5)) |
-| `10~>20` | skewed high | usually near 20 (Beta(5,2)) |
-| `a\|b` | either | one or the other, equally likely; binds tighter than `* / ^` |
+The [draft language specification](spec/language.md) defines the syntax and meaning
+of expressions. It includes a [standalone grammar](spec/unsure-calc.ebnf),
+[portable conformance cases](spec/conformance.md), and a [decision log](spec/decisions.md).
+
+|          |             |                                                              |
+|----------|-------------|--------------------------------------------------------------|
+| `10~20`  | uniform     | anywhere in the range, all equally likely                    |
+| `10~~20` | normal      | bell curve, 95% between the bounds                           |
+| `10<~20` | skewed low  | usually near 10 (Beta(2,5))                                  |
+| `10~>20` | skewed high | usually near 20 (Beta(5,2))                                  |
+| `a\|b`   | either      | one or the other, equally likely; binds tighter than `* / ^` |
+
+For all four range operators, write the smaller value first. Equal endpoints
+give a constant: `60<~1h` is exactly one hour. Endpoints compare exactly, so
+`1.8m~0.03h` is also a constant. Reversed endpoints are an error.
 
 Plus `+ - * / ^` and brackets. `* / ^` share a precedence level and associate
 left, as in the Python. Times of day are `17:30`, `5:30pm` or `5pm`; durations are
@@ -55,20 +63,25 @@ histogram text (that's tested). These are the deliberate differences:
 - **Whitespace separates tokens.** The Python deletes it first, so `5 3` means 53.
 - **`2h30` means 2h30m.** The Python silently reads it as 2h.
 - **Error positions point into the text as typed**, so the bad part can be selected.
-- Small additions: `5pm` (no minutes), `.5`, `0m`.
+- Small additions: `5pm` (no minutes), `.5`, `.5h`, `0m`.
 
 ## The app
 
 - The keypad has a row of range keys showing each distribution's shape. Tapping
   one right after another swaps it, so changing shape takes one tap.
-  - `am/pm` cycles the suffix on the time before the caret.
-  - `now` inserts the current time.
-  - Hold `×` for `^`, and hold `⌫` to clear.
+    - `am/pm` cycles the suffix on the time before the caret.
+    - `now` inserts the current time.
+    - Hold `×` for `^`, and hold `⌫` to clear.
 - The result updates as you type. The random generator is seeded from the
   expression, so the same input always gives the same result.
+- Tabs in the expression field stay as typed. Other whitespace from typing, pasting, dictation, or
+  loaded expressions, including line breaks, becomes ordinary spaces. Evaluation, history, copied
+  results, and share links use the displayed text. The parser still enforces the language's
+  four-character whitespace rule.
 - `=` gives a phone's whole screen to the result and adds the expression to the history.
 - Tap a histogram bar to see its odds; tap it again to hide them.
-- *Copy as text* gives the CLI's output. *Share link* gives a `#e=` URL that reproduces the result exactly.
+- *Copy as text* gives the CLI's output. *Share link* gives a `#e=` URL that reproduces the result
+  exactly.
 - Settings mirror the CLI flags: `--12h`, `-s`, `-b`, `-g`, `-m`.
 - It's an installable PWA and works offline.
 
@@ -89,6 +102,7 @@ tools/             make_fixtures.py, make_icons.py
 
 ```bash
 npm test                       # node --test, no dependencies
+npm run check:spec             # validate the grammar (requires Go) and run its companion cases
 npm run serve                  # http://localhost:8137
 ```
 
