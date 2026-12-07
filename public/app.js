@@ -2,7 +2,7 @@
 // results (summary, percentiles, histogram), plus history, share links and
 // settings.
 
-import { LAYOUT, GLYPHS, applyKey } from './keypad.js';
+import { LAYOUT, GLYPHS, applyKey, normalizeInputState, normalizeWhitespace } from './keypad.js';
 import { buildHistogram, histogramRows } from './engine/histogram.js';
 import { formatterFor } from './engine/format.js';
 import { searchLeft } from './engine/stats.js';
@@ -464,11 +464,67 @@ keypad.addEventListener('click', (e) => {
 // ── entry ───────────────────────────────────────────────────────────────────
 
 function setExpression(text) {
+    text = normalizeWhitespace(text);
     input.value = text;
     input.setSelectionRange(text.length, text.length);
 }
 
-input.addEventListener('input', schedule);
+let composing = false;
+
+function normalizeInput() {
+    const state = {
+        text: input.value,
+        start: input.selectionStart ?? input.value.length,
+        end: input.selectionEnd ?? input.value.length,
+    };
+    const next = normalizeInputState(state);
+    if (next === state) return;
+    input.value = next.text;
+    input.setSelectionRange(next.start, next.end);
+}
+
+function insertText(text) {
+    if (!document.execCommand?.('insertText', false, text)) {
+        input.setRangeText(text, input.selectionStart, input.selectionEnd, 'end');
+    }
+}
+
+input.addEventListener('beforeinput', (e) => {
+    if (composing || e.isComposing || !e.cancelable) return;
+    const lineBreak = e.inputType === 'insertLineBreak' || e.inputType === 'insertParagraph';
+    let text = e.data;
+    if (text == null && e.dataTransfer) text = e.dataTransfer.getData('text/plain');
+    if (lineBreak) text = ' ';
+    if (typeof text !== 'string') return;
+    const normalized = normalizeWhitespace(text);
+    if (normalized === text && !lineBreak) return;
+    e.preventDefault();
+    insertText(normalized);
+    schedule();
+});
+input.addEventListener('compositionstart', () => {
+    composing = true;
+});
+input.addEventListener('compositionend', () => {
+    composing = false;
+    normalizeInput();
+    schedule();
+});
+input.addEventListener('input', (e) => {
+    if (composing || e.isComposing) return;
+    normalizeInput();
+    schedule();
+});
+input.addEventListener('paste', (e) => {
+    const text = e.clipboardData?.getData('text/plain');
+    if (text === undefined) return;
+    const normalized = normalizeWhitespace(text);
+    if (normalized === text) return;
+    e.preventDefault();
+    // Prefer insertText to preserve native undo when supported.
+    insertText(normalized);
+    schedule();
+});
 input.addEventListener('keydown', (e) => {
     if (e.key === 'Enter') {
         e.preventDefault();

@@ -1,4 +1,4 @@
-// The on-screen keypad: its layout, and what each key does to the expression.
+// Expression entry helpers and the on-screen keypad layout.
 // Keys act on { text, start, end } (the input's value and selection) and
 // return the new state, or null when the key does not apply where the caret
 // is. Pure functions, so the editing rules are unit-tested in node.
@@ -69,6 +69,16 @@ function insert(state, str, before = state.text.slice(0, state.start)) {
     const text = before + str + state.text.slice(state.end);
     const caret = before.length + str.length;
     return { text, start: caret, end: caret };
+}
+
+export function normalizeWhitespace(text) {
+    // Keep spaces and tabs. A single-line input strips line breaks, so they become spaces.
+    return text.replace(/[^\S \t]/g, ' ');
+}
+
+export function normalizeInputState(state) {
+    const text = normalizeWhitespace(state.text);
+    return text === state.text ? state : { ...state, text };
 }
 
 export function applyKey(state, key, { h12 = false, now = new Date() } = {}) {

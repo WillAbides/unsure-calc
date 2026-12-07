@@ -1,8 +1,9 @@
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
 
-import { applyKey } from '../public/keypad.js';
-import { parse } from '../public/engine/parse.js';
+import { applyKey, normalizeInputState, normalizeWhitespace } from '../public/keypad.js';
+import { parse, ParseError } from '../public/engine/parse.js';
+import { evaluate } from '../public/engine/evaluate.js';
 
 // Type a sequence of keys into an empty (or given) expression.
 function press(keys, text = '', opts = {}) {
@@ -68,4 +69,41 @@ test('keys act at the caret and replace a selection', () => {
     assert.equal(applyKey({ text: '10 + 5', start: 2, end: 2 }, '~').text, '10~ + 5');
     assert.deepEqual(applyKey({ text: '10 + 5', start: 5, end: 6 }, '7'), { text: '10 + 7', start: 6, end: 6 });
     assert.deepEqual(applyKey({ text: '10 + 5', start: 0, end: 6 }, 'back'), { text: '', start: 0, end: 0 });
+});
+
+test('pasted clock whitespace is normalized before evaluation', () => {
+    const text = normalizeWhitespace('5:30\u202fPM - 4:00 PM');
+    assert.equal(text, '5:30 PM - 4:00 PM');
+    const result = evaluate(text);
+    assert.equal(result.kind, 'duration');
+    assert.equal(result.value, 90);
+});
+
+test('pasted whitespace separates tokens instead of joining them', () => {
+    for (const space of ['\u00a0', '\u202f', '\u2009', '\r', '\n', '\v', '\f', '\ufeff']) {
+        const text = normalizeWhitespace(`5${space}3`);
+        assert.equal(text, '5 3', JSON.stringify(space));
+        assert.throws(() => parse(text), ParseError);
+    }
+    assert.equal(normalizeWhitespace('1\r\n+\t2'), '1  +\t2');
+    assert.equal(normalizeWhitespace('1 + 2'), '1 + 2');
+    assert.throws(() => parse(normalizeWhitespace('1\u200b+2')), ParseError);
+});
+
+test('all input methods normalize whitespace and preserve the selection', () => {
+    assert.deepEqual(normalizeInputState({ text: '5:30\u202fPM', start: 5, end: 7 }), {
+        text: '5:30 PM',
+        start: 5,
+        end: 7,
+    });
+    assert.deepEqual(normalizeInputState({ text: '1\u00a0+\u20092', start: 4, end: 4 }), {
+        text: '1 + 2',
+        start: 4,
+        end: 4,
+    });
+    assert.deepEqual(normalizeInputState({ text: '1\u200b+2', start: 3, end: 3 }), {
+        text: '1\u200b+2',
+        start: 3,
+        end: 3,
+    });
 });
