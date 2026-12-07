@@ -195,9 +195,10 @@ test('same expression, same samples; spacing does not matter', () => {
 });
 
 test('evaluate errors', () => {
-    assert.throws(() => evaluate('1/0'), /infinite/);
-    assert.throws(() => evaluate('10~20 / 0'), /infinite/);
-    assert.throws(() => evaluate('(-8)^0.5'), /not a number/);
+    assert.throws(() => evaluate('1/0'), /Division by zero/);
+    assert.throws(() => evaluate('10~20 / 0'), /Division by zero/);
+    assert.throws(() => evaluate('(-8)^0.5'), /Fractional power of a negative number/);
+    assert.throws(() => evaluate('(0^-1)^0'), /Zero to a negative power/);
 });
 
 test('constant results', () => {
@@ -205,6 +206,55 @@ test('constant results', () => {
     assert.equal(r.constant, true);
     assert.equal(r.value, 1035);
     assert.equal(r.kind, 'time');
+});
+
+test('a stochastic expression needs a positive safe integer sample count', () => {
+    for (const samples of [0, 1.5, NaN]) {
+        assert.throws(() => evaluate('1~2', { samples }), {
+            name: 'RangeError',
+            message: `Sample count must be a positive safe integer, got ${samples}`,
+        });
+        // A constant draws no samples, so it ignores the count.
+        assert.equal(evaluate('1+2', { samples }).value, 3);
+    }
+});
+
+test('range endpoints one binary64 step apart stay a range', () => {
+    // 0.03 * 60 rounds to the same binary64 value as 1.7999999999999999.
+    assert.equal(repr(parse('1.7999999999999999m~0.03h').ast), '1.7999999999999998~1.8');
+});
+
+test('exactly distinct endpoints stay a range when binary64 cannot separate them', () => {
+    const r = evaluate('1~1.00000000000000001', { samples: 1000 });
+    assert.equal(r.constant, false);
+    assert.deepEqual([...new Set(r.sorted)], [1]);
+});
+
+test('binary64 overflow on the evaluated path is an error', () => {
+    // 1 divided by infinity would be 0, and infinity to the power 0 would be 1.
+    assert.throws(() => evaluate('1/(10^400)'), /Number too large/);
+    assert.throws(() => evaluate('(10^400)^0'), /Number too large/);
+    assert.throws(() => evaluate(`1/1${'0'.repeat(400)}`), /Number too large/);
+});
+
+test('an overflow in an unselected branch does not fail the draw', () => {
+    // With one draw per run, each seed selects one branch.
+    const outcomes = new Set();
+    for (let seed = 0; seed < 20; seed++) {
+        try {
+            outcomes.add(evaluate('1|10^400', { samples: 1, seed }).sorted[0]);
+        } catch (e) {
+            outcomes.add(e.message);
+        }
+    }
+    assert.deepEqual(outcomes, new Set([1, 'Number too large']));
+});
+
+test('domain checks see binary64 operands', () => {
+    // 10^-400 underflows to 0, and 1+10^-20 rounds to the integer 1.
+    assert.equal(evaluate('10^-400').value, 0);
+    assert.throws(() => evaluate('1/(1/(10^-400))'), /Division by zero/);
+    assert.equal(evaluate('(-8)^(1+10^-20)').value, -8);
 });
 
 test('pathMedians groups by path and sorts by median', () => {

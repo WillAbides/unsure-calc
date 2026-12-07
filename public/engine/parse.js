@@ -27,13 +27,23 @@ export class ParseError extends Error {
 export const DIST_OPS = { '~': 'uniform', '~~': 'normal', '<~': 'left', '~>': 'right' };
 const OP_OF_SHAPE = Object.fromEntries(Object.entries(DIST_OPS).map(([op, s]) => [s, op]));
 
+// Unmarked minutes, as in 2h30, need digits on both sides of any decimal
+// point. A magnitude before "h" or "m" can also start with the point, and a
+// plain number can also end with it.
+const AMOUNT = String.raw`\d+(?:\.\d+)?`;
+const MAGNITUDE = String.raw`${AMOUNT}|\.\d+`;
+const NUMBER = String.raw`\d+(?:\.\d*)?|\.\d+`;
+// Captures the first magnitude, then "m" for minutes alone, or the marked or
+// unmarked minutes after "h".
+const DURATION = String.raw`(${MAGNITUDE})(?:(m)|h(?:[ \t\n\r]*(${MAGNITUDE})m|(${AMOUNT}))?)`;
+
 // Order matters: a time is tried before a duration, a duration before a number
-// (so "15m" is never the number 15 followed by a stray "m"). "5pm" and ".5"
-// are small extensions over the Python, which rejects both.
+// (so "15m" is never the number 15 followed by a stray "m"). "5pm", ".5" and
+// ".5h" are small extensions over the Python, which rejects them.
 const LITERALS = [
-    ['time', /\d{1,2}:\d{2}(?:\s*[ap]m)?|\d{1,2}\s*[ap]m/iy],
-    ['duration', /\d+(?:\.\d+)?h(?:\d+(?:\.\d+)?m?|\s+\d+(?:\.\d+)?m)?|\d+(?:\.\d+)?m/iy],
-    ['number', /\d+(?:\.\d*)?|\.\d+/y],
+    ['time', /\d{1,2}:\d{2}(?:[ \t\n\r]*[ap]m)?|\d{1,2}[ \t\n\r]*[ap]m/iy],
+    ['duration', new RegExp(DURATION, 'iy')],
+    ['number', new RegExp(NUMBER, 'y')],
 ];
 // Longest first, so "~~" is never read as two "~".
 const OPERATORS = ['~~', '<~', '~>', '~', '|', '+', '-', '*', '/', '^', '(', ')'];
@@ -42,7 +52,7 @@ export function tokenize(src) {
     const tokens = [];
     let pos = 0;
     outer: while (pos < src.length) {
-        if (/\s/.test(src[pos])) {
+        if (/[ \t\n\r]/.test(src[pos])) {
             pos++;
             continue;
         }
@@ -69,25 +79,50 @@ export function tokenize(src) {
 
 // TimeValue.from_string: 24h, or 12h with am/pm. Returns minutes since midnight.
 function timeMinutes(tok) {
-    const s = tok.text.toLowerCase().replace(/\s+/g, '');
+    const s = tok.text.toLowerCase().replace(/[ \t\n\r]+/g, '');
     const isPm = s.endsWith('pm');
     const isAm = s.endsWith('am');
     const [h, m = '0'] = s.replace(/[ap]m$/, '').split(':');
     let hours = Number(h);
     const minutes = Number(m);
-    if (isPm && hours !== 12) hours += 12;
-    else if (isAm && hours === 12) hours = 0;
-    if (hours > 23) throw new ParseError(`Hours must be 0-23 in '${tok.text}'`, tok.pos, tok.end);
+    if (isAm || isPm) {
+        if (hours < 1 || hours > 12) throw new ParseError(`Hours must be 1-12 in '${tok.text}'`, tok.pos, tok.end);
+        hours = hours % 12 + (isPm ? 12 : 0);
+    } else if (hours > 23) {
+        throw new ParseError(`Hours must be 0-23 in '${tok.text}'`, tok.pos, tok.end);
+    }
     if (minutes > 59) throw new ParseError(`Minutes must be 0-59 in '${tok.text}'`, tok.pos, tok.end);
     return hours * 60 + minutes;
 }
 
-// Duration.from_string, except a bare trailing number after "h" counts as minutes.
+// Literal values are exact decimals, { n, scale } meaning n / 10^scale, so that
+// 0.03h is exactly 1.8m and range endpoints compare without rounding.
+// Evaluation uses the nearest binary64 value.
+function decimal(text) {
+    const [whole, frac = ''] = text.split('.');
+    return { n: BigInt(whole + frac), scale: frac.length };
+}
+
+// The numerators of a and b over a common scale.
+function align(a, b) {
+    const scale = Math.max(a.scale, b.scale);
+    const up = (x) => x.n * 10n ** BigInt(scale - x.scale);
+    return [up(a), up(b), scale];
+}
+
+function toNumber(x) {
+    return Number(`${x.n}e-${x.scale}`);
+}
+
+const DURATION_PARTS = new RegExp(`^${DURATION}$`, 'i');
+
+// Duration.from_string, except a bare trailing number after "h" counts as
+// minutes, and the result is exact.
 function durationMinutes(tok) {
-    const s = tok.text.toLowerCase();
-    const h = /(\d+(?:\.\d+)?)h/.exec(s);
-    const m = /h\s*(\d+(?:\.\d+)?)m?$|^(\d+(?:\.\d+)?)m$/.exec(s);
-    return (h ? Number(h[1]) * 60 : 0) + (m ? Number(m[1] ?? m[2]) : 0);
+    const [, first, minutesOnly, marked, bare] = DURATION_PARTS.exec(tok.text);
+    if (minutesOnly) return decimal(first);
+    const [hours, minutes, scale] = align(decimal(first), decimal(marked ?? bare ?? '0'));
+    return { n: hours * 60n + minutes, scale };
 }
 
 // Result kinds. A time of day is a point on the clock and a duration is the
@@ -171,7 +206,7 @@ class Parser {
         return t ? `'${t.text}'` : 'end of input';
     }
 
-    // parse_time_or_number, returning { value, kind }. A sign is only accepted
+    // parse_time_or_number, returning { value, exact, kind }. A sign is only accepted
     // in front of a plain number, as in the Python, where the sign lives
     // inside the number regex.
     literal(after) {
@@ -190,9 +225,17 @@ class Parser {
             this.fail(`Expected a number, time or duration${where}, found ${this.describeNext()}`);
         }
         this.i++;
-        if (t.type === 'time') return { value: timeMinutes(t), kind: T };
-        if (t.type === 'duration') return { value: durationMinutes(t), kind: D };
-        return { value: sign * Number(t.text), kind: N };
+        if (t.type === 'time') {
+            const value = timeMinutes(t);
+            return { value, exact: { n: BigInt(value), scale: 0 }, kind: T };
+        }
+        if (t.type === 'duration') {
+            const exact = durationMinutes(t);
+            return { value: toNumber(exact), exact, kind: D };
+        }
+        const exact = decimal(t.text);
+        exact.n *= BigInt(sign);
+        return { value: sign * Number(t.text), exact, kind: N };
     }
 
     atom() {
@@ -213,6 +256,11 @@ class Parser {
             this.i++;
             const b = this.literal(t.text);
             const kind = unify(a.kind, b.kind, t, 'in a range');
+            const [start, end] = align(a.exact, b.exact);
+            if (start > end) {
+                throw new ParseError('Range start must be less than or equal to its end', t.pos, t.end);
+            }
+            if (start === end) return { type: 'num', value: a.value, kind };
             return { type: 'dist', shape: DIST_OPS[t.text], min: a.value, max: b.value, kind };
         }
         return { type: 'num', value: a.value, kind: a.kind };
@@ -261,7 +309,7 @@ export function parse(src) {
     if (p.tokens.length === 0) throw new ParseError('Empty expression', 0);
     const ast = p.expr();
     if (p.peek()) p.fail(`Unexpected ${p.describeNext()}`);
-    const canonical = p.tokens.map((t) => t.text.toLowerCase().replace(/\s+/g, '')).join('');
+    const canonical = p.tokens.map((t) => t.text.toLowerCase().replace(/[ \t\n\r]+/g, '')).join('');
     return { ast, kind: ast.kind, canonical };
 }
 

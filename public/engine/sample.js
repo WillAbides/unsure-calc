@@ -57,9 +57,44 @@ function findMixtures(node, out = []) {
     return out;
 }
 
+export class EvalError extends Error {
+    constructor(message) {
+        super(message);
+        this.name = 'EvalError';
+    }
+}
+
+// Undefined division and powers fail where they occur. Otherwise a later
+// operation could turn the infinity or NaN into a number, as in 1/(1/0) or
+// (1/0)^0. -0 counts as zero here: -0 === 0, and -0 < 0 is false.
+function divide(a, b) {
+    if (b === 0) throw new EvalError('Division by zero');
+    return a / b;
+}
+
+function power(a, b) {
+    if (a === 0 && b < 0) throw new EvalError('Zero to a negative power');
+    if (a < 0 && !Number.isInteger(b)) throw new EvalError('Fractional power of a negative number');
+    return a ** b;
+}
+
+// Overflow also fails where it occurs, so 1/(10^400) is an error, not 0. With
+// finite operands, the checks above leave overflow as the only source of a
+// nonfinite value.
+function finite(v) {
+    if (!Number.isFinite(v)) throw new EvalError('Number too large');
+    return v;
+}
+
 // Turns the AST into a closure that draws one sample per call. choices[k] is
 // set to the branch the k-th mixture picked, as Mixture.choice is in Python.
+// Every node checks its own value, and a branch that is not picked is not drawn.
 function compile(node, rng, mixIndex, choices) {
+    const draw = compileNode(node, rng, mixIndex, choices);
+    return () => finite(draw());
+}
+
+function compileNode(node, rng, mixIndex, choices) {
     switch (node.type) {
         case 'num': {
             const v = node.value;
@@ -102,8 +137,8 @@ function compile(node, rng, mixIndex, choices) {
                 case '+': return () => l() + r();
                 case '-': return () => l() - r();
                 case '*': return () => l() * r();
-                case '/': return () => l() / r();
-                case '^': return () => l() ** r();
+                case '/': return () => divide(l(), r());
+                case '^': return () => power(l(), r());
             }
         }
     }
