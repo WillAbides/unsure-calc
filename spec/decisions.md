@@ -51,7 +51,8 @@ use ordinary arithmetic while keeping exact syntax-level decisions.
 Overflow on the evaluated path is an error. A wider representation can evaluate an expression that
 overflows in binary64. The web sampler can also overflow while computing a range width even when
 the bounded interval lies within binary64's finite magnitude range. That is a limit of the web
-sampler, not a language rule.
+sampler, not a language rule. A sampler can use another equivalent method to avoid that intermediate
+overflow.
 
 Underflow can produce zero, and negative zero has the same language meaning as zero. The web UI can
 still display a negative-zero result as `-0`, since display is outside conformance.

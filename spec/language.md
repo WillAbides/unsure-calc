@@ -70,8 +70,8 @@ its exact decimal value. Leading zeros do not change the base, and there is no e
 
 A `+` or `-` before a number multiplies it by +1 or -1. Because the sign is a separate token,
 `- .5` is valid. A signed number can be a range endpoint, as in `-1~+1`. There is no prefix
-operator on general expressions, times, or durations, so `-5m` is invalid while `0m - 5m` is
-duration -5.
+operator on general expressions, times, or durations. Thus `-5m`, `+5m`, and `+5pm` are invalid.
+Repeated signs such as `--2` and `+-2` are also invalid. `0m - 5m` is duration -5.
 
 A duration has the exact value `60h + m` minutes, where `h` is the hour part and `m` is the minute
 part (for example, `1.5h30m` is duration 120). A missing part is zero. The minute part is not a
@@ -214,11 +214,20 @@ draws, and operation results to that representation. Range endpoint comparison s
 values. Domain rules for undefined operations apply to the represented operands: a divisor that
 rounds to zero is zero, and an exponent that rounds to an integer is an integer.
 
+Literal values and range endpoints remain exact during parsing and static checks. An implementation
+can defer converting a literal to its numerical representation until evaluation reaches it. An
+overflow while converting a literal in an unchosen branch does not cause an error. Conversion
+overflow on the evaluated path is an error.
+
+The range laws define `d = b - a` as an exact value. A sampler does not have to compute `d`
+directly in its numerical representation. It can use an equivalent method to avoid overflow in an
+intermediate calculation. Overflow in such an internal calculation is not itself a language error.
+
 A value overflows when its magnitude is too large for the representation. The evaluated path
 includes every value and operation reached during evaluation, and excludes branches a choice does
-not pick. Any overflow on this path is an error. The implementation must not continue with infinity
-or a substitute value. A representation with a wider range can evaluate the same expression without
-error.
+not pick. Overflow in a language value or operation on this path is an error. The implementation
+must not continue with infinity or a substitute value. A representation with a wider range can
+evaluate the same expression without error.
 
 When a nonzero value is too small for the representation, underflow can round it to zero, and the
 rules then treat it as zero. Every rule also treats negative zero as zero, including division by
